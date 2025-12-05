@@ -1,0 +1,367 @@
+-------------------------
+-- KEY SYSTEM CONFIG
+-------------------------
+local KEY = "12345"  -- <<==== Key cố định
+local KEY_LINK = "https://pastebin.com/raw/YOURKEY" -- <<==== Link lấy key, hoặc để "" nếu không cần
+
+-------------------------
+-- SERVICES
+-------------------------
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
+-------------------------
+-- KEY SYSTEM GUI
+-------------------------
+local keyGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+keyGui.Name = "KeySystemUI"
+keyGui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", keyGui)
+frame.Size = UDim2.new(0, 320, 0, 180)
+frame.Position = UDim2.new(0.35, 0, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20,20,20)
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.Text = "KIÊN HUB - KEY SYSTEM"
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+
+local keyBox = Instance.new("TextBox", frame)
+keyBox.Size = UDim2.new(0.9, 0, 0, 40)
+keyBox.Position = UDim2.new(0.05, 0, 0.35, 0)
+keyBox.PlaceholderText = "Enter Key..."
+keyBox.Text = ""
+keyBox.TextColor3 = Color3.new(1,1,1)
+keyBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+keyBox.Font = Enum.Font.Gotham
+keyBox.TextSize = 16
+Instance.new("UICorner", keyBox)
+
+local getKeyBtn = Instance.new("TextButton", frame)
+getKeyBtn.Size = UDim2.new(0.42, 0, 0, 35)
+getKeyBtn.Position = UDim2.new(0.05, 0, 0.65, 0)
+getKeyBtn.Text = "Get Key"
+getKeyBtn.TextColor3 = Color3.new(1,1,1)
+getKeyBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+Instance.new("UICorner", getKeyBtn)
+
+local checkBtn = Instance.new("TextButton", frame)
+checkBtn.Size = UDim2.new(0.42, 0, 0, 35)
+checkBtn.Position = UDim2.new(0.53, 0, 0.65, 0)
+checkBtn.Text = "Confirm"
+checkBtn.TextColor3 = Color3.new(1,1,1)
+checkBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+Instance.new("UICorner", checkBtn)
+
+local statusLabel = Instance.new("TextLabel", frame)
+statusLabel.Size = UDim2.new(1, 0, 0, 30)
+statusLabel.Position = UDim2.new(0, 0, 0.85, 0)
+statusLabel.BackgroundTransparency = 1
+statusLabel.TextColor3 = Color3.fromRGB(255,0,0)
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.TextSize = 16
+statusLabel.Text = ""
+
+-------------------------
+-- FUNCTION: LOAD HUB GUI
+-------------------------
+function loadHub()
+
+	keyGui:Destroy()
+
+	------------
+	-- KIÊN HUB
+	------------
+
+	local currentMode = "Single"
+	local selectedTarget = nil
+	local selectedTargets = {}
+	local draggingLoop = nil
+	local directions = {Up=false,Down=false,Left=false,Right=false,Forward=false,Backward=false}
+
+	-- tìm remote event
+	local function findRemoteEvent()
+		for _, c in ipairs({LocalPlayer.Backpack, LocalPlayer.Character}) do
+			for _, tool in ipairs(c:GetChildren()) do
+				local ev = tool:FindFirstChild("Event")
+				if ev and ev:IsA("RemoteEvent") then
+					return ev
+				end
+			end
+		end
+	end
+
+	-------------------------
+	-- TẠO GUI CHÍNH
+	-------------------------
+	local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+	gui.Name = "KienHubUI"
+	gui.ResetOnSpawn = false
+
+	local frame = Instance.new("Frame", gui)
+	frame.Size = UDim2.new(0, 260, 0, 450)
+	frame.Position = UDim2.new(0.75, 0, 0.25, 0)
+	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+	frame.Active = true
+	frame.Draggable = true
+	Instance.new("UICorner", frame)
+
+	local title = Instance.new("TextLabel", frame)
+	title.Size = UDim2.new(0.75,0,0,40)
+	title.Position = UDim2.new(0,0,0,0)
+	title.Text = "KIÊN HUB"
+	title.TextColor3 = Color3.new(1,1,1)
+	title.Font = Enum.Font.GothamBold
+	title.BackgroundTransparency = 1
+	title.TextSize = 22
+
+	-- NÚT BẬT/TẮT GUI
+	local toggleBtn = Instance.new("TextButton", frame)
+	toggleBtn.Size = UDim2.new(0.25, 0, 0, 30)
+	toggleBtn.Position = UDim2.new(0.75, 0, 0, 5)
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	toggleBtn.TextColor3 = Color3.new(1,1,1)
+	toggleBtn.Font = Enum.Font.GothamBold
+	toggleBtn.TextSize = 14
+	toggleBtn.Text = "Hide"
+	Instance.new("UICorner", toggleBtn)
+
+	local guiVisible = true
+	toggleBtn.MouseButton1Click:Connect(function()
+		guiVisible = not guiVisible
+		for _, obj in ipairs(frame:GetChildren()) do
+			if obj:IsA("TextButton") and obj ~= toggleBtn then
+				obj.Visible = guiVisible
+			end
+		end
+		toggleBtn.Text = guiVisible and "Hide" or "Show"
+	end)
+
+	local function newButton(text, y)
+		local b = Instance.new("TextButton", frame)
+		b.Size = UDim2.new(0.9, 0, 0, 35)
+		b.Position = UDim2.new(0.05, 0, 0, y)
+		b.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+		b.TextColor3 = Color3.new(1,1,1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 16
+		b.Text = text
+		Instance.new("UICorner", b)
+		return b
+	end
+
+	local modeBtn = newButton("Mode: Single", 50)
+	local throwBtn = newButton("Throw Target", 100)
+	local clearBtn = newButton("Clear Target", 150)
+	local upBtn = newButton("Up", 200)
+	local downBtn = newButton("Down", 240)
+	local forwardBtn = newButton("Forward", 280)
+	local backBtn = newButton("Backward", 320)
+	local leftBtn = newButton("Left", 360)
+	local rightBtn = newButton("Right", 400)
+
+	-------------------------
+	-- HIGHLIGHT
+	-------------------------
+	local function highlight(char)
+		if not char:FindFirstChild("KienHighlight") then
+			local h = Instance.new("Highlight", char)
+			h.Name = "KienHighlight"
+			h.OutlineColor = Color3.fromRGB(0,200,255)
+		end
+	end
+
+	local function clearAll()
+		for _,t in ipairs(selectedTargets) do
+			if t:FindFirstChild("KienHighlight") then t.KienHighlight:Destroy() end
+		end
+
+		if selectedTarget and selectedTarget:FindFirstChild("KienHighlight") then
+			selectedTarget.KienHighlight:Destroy()
+		end
+
+		selectedTargets = {}
+		selectedTarget = nil
+	end
+
+	-------------------------
+	-- CHỌN TARGET
+	-------------------------
+	Mouse.Button1Down:Connect(function()
+		local obj = Mouse.Target
+		if not obj then return end
+
+		local model = obj:FindFirstAncestorOfClass("Model")
+		local player = Players:GetPlayerFromCharacter(model)
+		if player and player ~= LocalPlayer then
+			if currentMode == "Single" then
+				clearAll()
+				selectedTarget = model
+				highlight(model)
+			else
+				if not table.find(selectedTargets, model) then
+					table.insert(selectedTargets, model)
+					highlight(model)
+				end
+			end
+		end
+	end)
+
+	-------------------------
+	-- DIRECTION VECTOR
+	-------------------------
+	local function getDirection()
+		local char = LocalPlayer.Character
+		if not char or not char:FindFirstChild("HumanoidRootPart") then return Vector3.zero end
+
+		local hrp = char.HumanoidRootPart
+		local v = Vector3.zero
+
+		if directions.Up then v += Vector3.new(0,1,0) end
+		if directions.Down then v -= Vector3.new(0,1,0) end
+		if directions.Forward then v += hrp.CFrame.LookVector end
+		if directions.Backward then v -= hrp.CFrame.LookVector end
+		if directions.Right then v += hrp.CFrame.RightVector end
+		if directions.Left then v -= hrp.CFrame.RightVector end
+
+		return v
+	end
+
+	-------------------------
+	-- UPDATE LOOP
+	-------------------------
+	local function startLoop()
+		if draggingLoop then draggingLoop:Disconnect() end
+
+		draggingLoop = RunService.Heartbeat:Connect(function()
+			local remote = findRemoteEvent()
+			if not remote then return end
+
+			local list = (currentMode=="Multiple") and selectedTargets or {selectedTarget}
+
+			for _,char in ipairs(list) do
+				if char and char:FindFirstChild("HumanoidRootPart") then
+					local d = getDirection()
+					if d.Magnitude > 0 then
+						remote:FireServer("slash", char, d.Unit*8)
+					end
+				end
+			end
+		end)
+	end
+
+	-------------------------
+	-- CÁC BUTTON
+	-------------------------
+	modeBtn.MouseButton1Click:Connect(function()
+		if currentMode=="Single" then
+			currentMode="Multiple"
+			modeBtn.Text="Mode: Multiple"
+		else
+			currentMode="Single"
+			modeBtn.Text="Mode: Single"
+		end
+		clearAll()
+	end)
+
+	clearBtn.MouseButton1Click:Connect(function()
+		clearAll()
+	end)
+
+	throwBtn.MouseButton1Click:Connect(function()
+		local remote = findRemoteEvent()
+		local list = (currentMode=="Multiple") and selectedTargets or {selectedTarget}
+
+		for _,t in ipairs(list) do
+			if t and t:FindFirstChild("HumanoidRootPart") then
+				local f = LocalPlayer.Character.HumanoidRootPart.CFrame.LookVector
+				remote:FireServer("slash", t, f*80 + Vector3.new(0,50,0))
+			end
+		end
+	end)
+
+	local function bind(button, key)
+		button.MouseButton1Down:Connect(function() directions[key] = true startLoop() end)
+		button.MouseButton1Up:Connect(function() directions[key] = false end)
+	end
+
+	bind(upBtn,"Up")
+	bind(downBtn,"Down")
+	bind(leftBtn,"Left")
+	bind(rightBtn,"Right")
+	bind(forwardBtn,"Forward")
+	bind(backBtn,"Backward")
+
+	-------------------------
+	-- KEYBINDS
+	-------------------------
+	local keyMap = {
+		W="Forward",
+		S="Backward",
+		A="Left",
+		D="Right",
+		Space="Up",
+		LeftShift="Down"
+	}
+
+	UserInputService.InputBegan:Connect(function(i,g)
+		if g then return end
+		local k = i.KeyCode.Name
+		if keyMap[k] then
+			directions[keyMap[k]] = true
+			startLoop()
+		elseif k=="F" then
+			throwBtn.MouseButton1Click:Fire()
+		elseif k=="R" then
+			clearBtn.MouseButton1Click:Fire()
+		elseif k=="M" then
+			modeBtn.MouseButton1Click:Fire()
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(i,g)
+		if g then return end
+		local k = i.KeyCode.Name
+		if keyMap[k] then
+			directions[keyMap[k]] = false
+		end
+	end)
+end
+
+
+-------------------------
+-- KEY SYSTEM HANDLER
+-------------------------
+
+getKeyBtn.MouseButton1Click:Connect(function()
+	if KEY_LINK ~= "" then
+		setclipboard(KEY_LINK)
+		statusLabel.TextColor3 = Color3.fromRGB(0,255,0)
+		statusLabel.Text = "Đã copy link key!"
+	else
+		statusLabel.TextColor3 = Color3.fromRGB(255,255,0)
+		statusLabel.Text = "Không có link key."
+	end
+end)
+
+checkBtn.MouseButton1Click:Connect(function()
+	if keyBox.Text == KEY then
+		statusLabel.TextColor3 = Color3.fromRGB(0,255,0)
+		statusLabel.Text = "Đúng key! Đang mở Hub..."
+		wait(1)
+		loadHub()
+	else
+		statusLabel.TextColor3 = Color3.fromRGB(255,0,0)
+		statusLabel.Text = "Sai key!"
+	end
+end)
